@@ -154,9 +154,20 @@ final class ExpiryRulesTests: XCTestCase {
         XCTAssertEqual(ExpiryRules.status(of: moved, now: now), .active(remaining: day))
     }
 
-    func testRemoveHold() {
+    func testWaitingFreezesOwnTimerAndResumesIt() {
+        // 3 h left, wait for 2 days, stop waiting: still 3 h left.
         let held = ExpiryRules.hold(card(.screening, expiresIn: 3 * hour), days: 7, now: now)
-        XCTAssertEqual(ExpiryRules.status(of: ExpiryRules.removeHold(held), now: now), .active(remaining: 3 * hour))
+        let later = now.addingTimeInterval(2 * day)
+        XCTAssertEqual(ExpiryRules.status(of: held, now: later), .onHold(untilArchive: 5 * day))
+        let resumed = ExpiryRules.removeHold(held, now: later)
+        XCTAssertEqual(ExpiryRules.status(of: resumed, now: later), .active(remaining: 3 * hour))
+    }
+
+    func testRestartingWaitKeepsFreezePoint() {
+        let first = ExpiryRules.hold(card(.screening, expiresIn: 3 * hour), days: 3, now: now)
+        let restarted = ExpiryRules.hold(first, days: 5, now: now.addingTimeInterval(day))
+        XCTAssertEqual(restarted.holdStartedAt, now)
+        XCTAssertEqual(restarted.holdUntil, now.addingTimeInterval(6 * day))
     }
 
     func testHeldCardSitsOnTimelineAtHoldEnd() {

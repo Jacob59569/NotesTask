@@ -34,7 +34,7 @@ struct ArchiveView: View {
             .sorted(using: sortOrder)
 
         VStack(alignment: .leading, spacing: 0) {
-            Text("Cards land here if they weren't moved forward within 2 hours after their expiry time, offers after 4 days, cards whose hold ended, and cards you archived by hand. You can restore a card to the board with a new time.")
+            Text("Cards land here if they weren't moved forward within 2 hours after their expiry time, offers after 4 days, cards that got no reply in time, and cards you archived by hand. You can restore a card to the board with a new time.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 20)

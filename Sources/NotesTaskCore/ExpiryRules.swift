@@ -36,7 +36,7 @@ public enum ExpiryRules {
     public enum ArchiveReason: String, Sendable {
         case expired = "Expired"
         case offerEnded = "Offer ended"
-        case holdEnded = "Hold ended"
+        case holdEnded = "No reply"
         case manual = "Archived by hand"
     }
 
@@ -111,6 +111,7 @@ public enum ExpiryRules {
         v.stage = stage
         v.stageEnteredAt = now
         v.holdUntil = nil
+        v.holdStartedAt = nil
         v.archivedManuallyAt = nil
         if stage == .offer {
             v.expiresAt = now.addingTimeInterval(offerLifetime)
@@ -126,17 +127,24 @@ public enum ExpiryRules {
         move(vacancy, to: vacancy.stage, newExpiry: newExpiry, now: now)
     }
 
-    /// Puts the card on hold for `days` days from now.
+    /// "Waiting for reply": a separate timer of `days` days. It freezes the card's own
+    /// timer; when it runs out, the card goes to the archive. Starting it again on a card
+    /// that is already waiting only restarts the waiting timer.
     public static func hold(_ vacancy: Vacancy, days: Int, now: Date) -> Vacancy {
         var v = vacancy
+        if v.holdStartedAt == nil { v.holdStartedAt = now }
         v.holdUntil = now.addingTimeInterval(TimeInterval(days) * 24 * 60 * 60)
         return v
     }
 
-    /// Ends the hold early: the card goes back to its normal expiry rules.
-    public static func removeHold(_ vacancy: Vacancy) -> Vacancy {
+    /// Stops waiting: the card's own timer resumes with exactly the time it had left.
+    public static func removeHold(_ vacancy: Vacancy, now: Date) -> Vacancy {
         var v = vacancy
+        if let started = v.holdStartedAt, v.holdUntil != nil {
+            v.expiresAt = v.expiresAt.addingTimeInterval(max(0, now.timeIntervalSince(started)))
+        }
         v.holdUntil = nil
+        v.holdStartedAt = nil
         return v
     }
 
@@ -182,7 +190,7 @@ public enum DurationText {
         case .offer(let day, let untilArchive):
             return "Day \(day) in Offer · archived in \(short(untilArchive))"
         case .onHold(let untilArchive):
-            return "On hold · archived in \(short(untilArchive))"
+            return "Waiting for reply · archived in \(short(untilArchive))"
         case .archived:
             return "Archived"
         }

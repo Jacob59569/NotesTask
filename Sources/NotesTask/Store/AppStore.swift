@@ -36,6 +36,11 @@ final class AppStore {
     /// Bumped on every data change; used to cache the board layout.
     private(set) var revision = 0
 
+    /// The card being dragged; it's hidden on the board until the drag ends.
+    private(set) var draggingID: UUID?
+    /// How many drop zones of each column are under the cursor right now.
+    private(set) var dropTargetCounts: [Stage: Int] = [:]
+
     var editRequest: EditRequest?
     var moveRequest: MoveRequest?
     var loadWarning: String?
@@ -46,6 +51,7 @@ final class AppStore {
     @ObservationIgnored private var clockTask: Task<Void, Never>?
     @ObservationIgnored private var layoutCache: (key: String, days: [BoardDay])?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
+    @ObservationIgnored private var dragWatch: Task<Void, Never>?
 
     init(persistence: Persistence = .standard()) {
         self.persistence = persistence
@@ -153,7 +159,7 @@ final class AppStore {
     }
 
     func removeHold(_ id: UUID) {
-        update(id) { ExpiryRules.removeHold($0) }
+        update(id) { ExpiryRules.removeHold($0, now: Date()) }
     }
 
     func archiveNow(_ id: UUID) {
@@ -165,6 +171,39 @@ final class AppStore {
         guard let i = data.vacancies.firstIndex(where: { $0.id == id }) else { return }
         data.vacancies[i] = change(data.vacancies[i])
         didChange()
+    }
+
+    // MARK: - Dragging
+
+    /// SwiftUI doesn't report when a drag ends, so we watch the mouse button:
+    /// once it's released, the drag is over (dropped or cancelled).
+    func startDrag(_ id: UUID) {
+        draggingID = id
+        dragWatch?.cancel()
+        dragWatch = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(300))
+            while !Task.isCancelled {
+                if NSEvent.pressedMouseButtons & 1 == 0 {
+                    self?.endDrag()
+                    return
+                }
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+        }
+    }
+
+    func endDrag() {
+        dragWatch?.cancel()
+        draggingID = nil
+        dropTargetCounts = [:]
+    }
+
+    func setDropTarget(_ stage: Stage, _ isTargeted: Bool) {
+        dropTargetCounts[stage] = max(0, (dropTargetCounts[stage] ?? 0) + (isTargeted ? 1 : -1))
+    }
+
+    func isDropTarget(_ stage: Stage) -> Bool {
+        (dropTargetCounts[stage] ?? 0) > 0
     }
 
     // MARK: - Resumes

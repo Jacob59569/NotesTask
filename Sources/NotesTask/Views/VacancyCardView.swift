@@ -12,9 +12,6 @@ struct VacancyCardView: View {
         self.vacancy = vacancy
     }
 
-    /// Scale of the card under the cursor while dragging: 40% smaller than on the board.
-    private static let dragScale: CGFloat = 0.6
-
     @State private var size: CGSize = CGSize(width: 260, height: 100)
 
     var body: some View {
@@ -32,12 +29,14 @@ struct VacancyCardView: View {
             )
         .contentShape(Rectangle())
         .onTapGesture(count: 2) { store.edit(vacancy.id) }
-        .draggable(vacancy.id.uuidString) {
-            // The same card, 40% smaller.
+        // While dragging, the card leaves its place; the cursor carries it at full size.
+        .opacity(store.draggingID == vacancy.id ? 0 : 1)
+        .onDrag {
+            store.startDrag(vacancy.id)
+            return NSItemProvider(object: vacancy.id.uuidString as NSString)
+        } preview: {
             CardFace(vacancy: vacancy, status: status, badge: badge, resumeTitle: resumeTitle)
                 .frame(width: size.width, height: size.height)
-                .scaleEffect(Self.dragScale)
-                .frame(width: size.width * Self.dragScale, height: size.height * Self.dragScale)
         }
         .contextMenu {
             Button("Edit…") { store.edit(vacancy.id) }
@@ -57,14 +56,13 @@ struct VacancyCardView: View {
                         .disabled(stage == vacancy.stage)
                 }
             }
-            if vacancy.holdUntil != nil {
-                Button("Remove Hold") { store.removeHold(vacancy.id) }
-            } else {
-                Menu("Put on Hold") {
-                    ForEach(ExpiryRules.holdOptions, id: \.self) { days in
-                        Button("\(days) days") { store.hold(vacancy.id, days: days) }
-                    }
+            Menu(vacancy.holdUntil == nil ? "Wait for Reply" : "Restart Waiting Timer") {
+                ForEach(ExpiryRules.holdOptions, id: \.self) { days in
+                    Button("\(days) days") { store.hold(vacancy.id, days: days) }
                 }
+            }
+            if vacancy.holdUntil != nil {
+                Button("Stop Waiting") { store.removeHold(vacancy.id) }
             }
             Button("Archive") { store.archiveNow(vacancy.id) }
             Divider()

@@ -42,13 +42,13 @@ struct VacancyEditorView: View {
 
                 if let holdUntil = draft.holdUntil {
                     Section {
-                        LabeledContent("On hold until") {
+                        LabeledContent("Waiting for reply until") {
                             Text(holdUntil.formatted(date: .abbreviated, time: .shortened))
                         }
-                        Text("The card goes to the archive when the hold ends, unless you move it to another column.")
+                        Text("The card's own timer is paused while it waits. It goes to the archive when the waiting ends, unless you move it to another column.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                        Button("Remove hold") { draft.holdUntil = nil }
+                        Button("Stop waiting") { draft = ExpiryRules.removeHold(draft, now: Date()) }
                     }
                 }
 

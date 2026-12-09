@@ -65,6 +65,9 @@ public struct Vacancy: Identifiable, Hashable, Sendable {
     /// "On hold" until this moment: the card turns gray and goes to the archive when
     /// the hold ends. Moving the card to another column clears it.
     public var holdUntil: Date?
+    /// When the waiting started. The card's own timer is frozen from this moment and
+    /// resumes with the same time left if the waiting is stopped.
+    public var holdStartedAt: Date?
     /// Set when the user archives the card by hand.
     public var archivedManuallyAt: Date?
 
@@ -85,6 +88,7 @@ public struct Vacancy: Identifiable, Hashable, Sendable {
         resumeID: UUID? = nil,
         createdAt: Date = Date(),
         holdUntil: Date? = nil,
+        holdStartedAt: Date? = nil,
         archivedManuallyAt: Date? = nil
     ) {
         self.id = id
@@ -103,6 +107,7 @@ public struct Vacancy: Identifiable, Hashable, Sendable {
         self.resumeID = resumeID
         self.createdAt = createdAt
         self.holdUntil = holdUntil
+        self.holdStartedAt = holdStartedAt
         self.archivedManuallyAt = archivedManuallyAt
     }
 
@@ -164,7 +169,7 @@ public struct LibraryData: Codable, Sendable, Equatable {
 extension Vacancy: Codable {
     enum CodingKeys: String, CodingKey {
         case id, company, role, link, meetingLink, salary, contact, jobDescription, context, color
-        case stage, expiresAt, stageEnteredAt, resumeID, createdAt, holdUntil, archivedManuallyAt
+        case stage, expiresAt, stageEnteredAt, resumeID, createdAt, holdUntil, holdStartedAt, archivedManuallyAt
     }
 
     public init(from decoder: Decoder) throws {
@@ -187,6 +192,7 @@ extension Vacancy: Codable {
             resumeID: try c.decodeIfPresent(UUID.self, forKey: .resumeID),
             createdAt: created,
             holdUntil: try c.decodeIfPresent(Date.self, forKey: .holdUntil),
+            holdStartedAt: try c.decodeIfPresent(Date.self, forKey: .holdStartedAt),
             archivedManuallyAt: try c.decodeIfPresent(Date.self, forKey: .archivedManuallyAt)
         )
     }

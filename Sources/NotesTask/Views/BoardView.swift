@@ -89,7 +89,8 @@ struct BoardView: View {
         // The "now" line goes above the first row that is still in the future.
         let firstFuture = days.flatMap(\.rows).first { $0.time > now }?.time
 
-        return ScrollViewReader { proxy in
+        return GeometryReader { geo in
+          ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(days) { day in
@@ -106,8 +107,11 @@ struct BoardView: View {
                         NowLine(now: now)
                     }
                 }
-                .padding(.horizontal, 16)
                 .padding(.bottom, 24)
+                // Fill the window so the whole column, down to the bottom, takes drops.
+                .frame(maxWidth: .infinity, minHeight: geo.size.height, alignment: .top)
+                .background(alignment: .top) { ColumnLanes() }
+                .padding(.horizontal, 16)
             }
             .onReceive(NotificationCenter.default.publisher(for: .scrollToToday)) { _ in
                 let today = calendar.startOfDay(for: now)
@@ -116,6 +120,7 @@ struct BoardView: View {
                     withAnimation { proxy.scrollTo(target, anchor: .top) }
                 }
             }
+          }
         }
     }
 }
@@ -150,7 +155,6 @@ private struct ColumnHeader: View {
     let stage: Stage
     let count: Int
     @Environment(AppStore.self) private var store
-    @State private var isTargeted = false
 
     init(stage: Stage, count: Int) {
         self.stage = stage
@@ -174,10 +178,10 @@ private struct ColumnHeader: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity)
-        .background(RoundedRectangle(cornerRadius: 8).fill(stage.color.opacity(isTargeted ? 0.25 : 0.12)))
+        .background(RoundedRectangle(cornerRadius: 8).fill(stage.color.opacity(store.isDropTarget(stage) ? 0.25 : 0.12)))
         .dropDestination(for: String.self) { ids, _ in
             handleDrop(ids, to: stage, store: store)
-        } isTargeted: { isTargeted = $0 }
+        } isTargeted: { store.setDropTarget(stage, $0) }
     }
 }
 
@@ -229,6 +233,48 @@ private struct NowLine: View {
     }
 }
 
+/// Full-height column backgrounds behind the timeline. Dropping a card anywhere in a
+/// column moves it there; the card then takes its place by time.
+private struct ColumnLanes: View {
+    var body: some View {
+        HStack(spacing: 12) {
+            Color.clear.frame(width: timeColumnWidth)
+            ForEach(Array(Stage.allCases.enumerated()), id: \.element) { index, stage in
+                ColumnLane(stage: stage, striped: index % 2 == 1)
+            }
+        }
+        .frame(maxHeight: .infinity)
+    }
+}
+
+private struct ColumnLane: View {
+    let stage: Stage
+    let striped: Bool
+    @Environment(AppStore.self) private var store
+
+    init(stage: Stage, striped: Bool) {
+        self.stage = stage
+        self.striped = striped
+    }
+
+    var body: some View {
+        let targeted = store.isDropTarget(stage)
+        RoundedRectangle(cornerRadius: 8)
+            .fill(targeted ? stage.color.opacity(0.14) : (striped ? Color.primary.opacity(0.03) : Color.clear))
+            .overlay {
+                if targeted {
+                    RoundedRectangle(cornerRadius: 8)
+                        .strokeBorder(stage.color, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .dropDestination(for: String.self) { ids, _ in
+                handleDrop(ids, to: stage, store: store)
+            } isTargeted: { store.setDropTarget(stage, $0) }
+    }
+}
+
 /// One timeline row: the time on the left, then a cell per column.
 private struct TimelineRowView: View {
     let row: BoardRow
@@ -253,7 +299,6 @@ private struct TimelineCell: View {
     let cards: [Vacancy]
     let striped: Bool
     @Environment(AppStore.self) private var store
-    @State private var isTargeted = false
 
     init(stage: Stage, cards: [Vacancy], striped: Bool) {
         self.stage = stage
@@ -271,25 +316,16 @@ private struct TimelineCell: View {
         .padding(.horizontal, 6)
         .padding(.vertical, 4)
         .frame(maxWidth: .infinity, minHeight: 40, alignment: .topLeading)
-        .background(
-            RoundedRectangle(cornerRadius: 6)
-                .fill(isTargeted ? stage.color.opacity(0.18) : (striped ? Color.primary.opacity(0.03) : Color.clear))
-        )
-        .overlay {
-            if isTargeted {
-                RoundedRectangle(cornerRadius: 6)
-                    .strokeBorder(stage.color, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
-            }
-        }
         .contentShape(Rectangle())
         .dropDestination(for: String.self) { ids, _ in
             handleDrop(ids, to: stage, store: store)
-        } isTargeted: { isTargeted = $0 }
+        } isTargeted: { store.setDropTarget(stage, $0) }
     }
 }
 
 /// A dropped card keeps its row: only its column changes, and the move dialog asks for a new time.
 private func handleDrop(_ ids: [String], to stage: Stage, store: AppStore) -> Bool {
+    store.endDrag()
     guard let raw = ids.first, let id = UUID(uuidString: raw), let card = store.vacancy(id) else { return false }
     guard card.stage != stage else { return false }
     store.requestMove(id, to: stage)
