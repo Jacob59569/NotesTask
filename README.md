@@ -4,6 +4,23 @@ A macOS kanban board for job applications. Vacancy cards move through **Screenin
 
 > **Status:** first working version (0.1). The screenshots below come from the design mockup.
 
+## Install
+
+1. Download `NotesTask-<version>.dmg` from [Releases](https://github.com/Jacob59569/NotesTask/releases).
+2. Open it and drag **NotesTask** onto **Applications**.
+3. First launch: the app isn't notarized by Apple, so macOS will warn you. Right-click NotesTask in Applications → **Open** → **Open**. If macOS still blocks it, go to System Settings → Privacy & Security and click **Open Anyway**. Or run once in Terminal:
+   `xattr -dr com.apple.quarantine /Applications/NotesTask.app`
+
+The app starts in light mode. Switch in **View → Appearance**.
+
+## Make a release
+
+```bash
+./scripts/package_dmg.sh 0.1.0     # → build/NotesTask-0.1.0.dmg
+```
+
+Then open the release on GitHub (Releases → the draft, or "Draft a new release" with tag `v0.1.0`), drag the `.dmg` into the assets box and publish.
+
 ## Build and run
 
 Needs macOS 14 Sonoma or later and the Command Line Tools (`xcode-select --install`) or Xcode.
