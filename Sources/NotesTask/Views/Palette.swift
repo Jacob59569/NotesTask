@@ -16,6 +16,10 @@ enum Palette {
     static let danger = Color(hex: 0xC4271D)
     static let warningBg = Color(hex: 0xFFF1D6)
     static let warningFg = Color(hex: 0x8A5300)
+    /// Cards on hold.
+    static let holdFill = Color(hex: 0xE5E5EA)
+    static let holdDot = Color(hex: 0x8E8E93)
+    static let holdBadge = Color(hex: 0xC7C7CC)
 }
 
 extension Stage {

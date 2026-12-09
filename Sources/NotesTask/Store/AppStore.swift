@@ -148,6 +148,25 @@ final class AppStore {
                 set: { if $0 == nil { self.moveRequest = nil } })
     }
 
+    func hold(_ id: UUID, days: Int) {
+        update(id) { ExpiryRules.hold($0, days: days, now: Date()) }
+    }
+
+    func removeHold(_ id: UUID) {
+        update(id) { ExpiryRules.removeHold($0) }
+    }
+
+    func archiveNow(_ id: UUID) {
+        update(id) { ExpiryRules.archiveNow($0, now: Date()) }
+        now = Date()
+    }
+
+    private func update(_ id: UUID, _ change: (Vacancy) -> Vacancy) {
+        guard let i = data.vacancies.firstIndex(where: { $0.id == id }) else { return }
+        data.vacancies[i] = change(data.vacancies[i])
+        didChange()
+    }
+
     // MARK: - Resumes
 
     /// Imports several files at once. Returns the names of files that failed.

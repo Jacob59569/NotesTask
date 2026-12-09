@@ -47,12 +47,26 @@ struct VacancyCardView: View {
             if let resume = store.resume(vacancy.resumeID) {
                 Button("Open Resume") { store.openResume(resume) }
             }
+            if let meeting = vacancy.meetingURL {
+                Button("Join Video Call") { openURL(meeting) }
+            }
+            Divider()
             Menu("Move To") {
                 ForEach(Stage.allCases) { stage in
                     Button(stage.title) { store.requestMove(vacancy.id, to: stage) }
                         .disabled(stage == vacancy.stage)
                 }
             }
+            if vacancy.holdUntil != nil {
+                Button("Remove Hold") { store.removeHold(vacancy.id) }
+            } else {
+                Menu("Put on Hold") {
+                    ForEach(ExpiryRules.holdOptions, id: \.self) { days in
+                        Button("\(days) days") { store.hold(vacancy.id, days: days) }
+                    }
+                }
+            }
+            Button("Archive") { store.archiveNow(vacancy.id) }
             Divider()
             Button("Delete…", role: .destructive) { confirmDelete = true }
         }
@@ -72,13 +86,25 @@ struct CardFace: View {
 
     var body: some View {
         let isExpired: Bool = { if case .expired = status { return true }; return false }()
+        let isOnHold: Bool = { if case .onHold = status { return true }; return false }()
 
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
-                Circle().fill(vacancy.color.dot).frame(width: 8, height: 8)
+                Circle().fill(isOnHold ? Palette.holdDot : vacancy.color.dot).frame(width: 8, height: 8)
                 Text(vacancy.company.isEmpty ? "Untitled" : vacancy.company)
                     .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(isOnHold ? Color.secondary : Color.primary)
                     .lineLimit(1)
+                Spacer(minLength: 0)
+                if let meeting = vacancy.meetingURL {
+                    Link(destination: meeting) {
+                        Image(systemName: "video.fill")
+                            .font(.system(size: 11))
+                            .foregroundStyle(Palette.accent)
+                    }
+                    .help("Join video call")
+                    .accessibilityLabel("Join video call")
+                }
             }
             if !vacancy.role.isEmpty {
                 Text(vacancy.role)
@@ -110,7 +136,7 @@ struct CardFace: View {
         .padding(.horizontal, 11)
         .padding(.vertical, 9)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 8).fill(vacancy.color.fill))
+        .background(RoundedRectangle(cornerRadius: 8).fill(isOnHold ? Palette.holdFill : vacancy.color.fill))
         .overlay(
             RoundedRectangle(cornerRadius: 8)
                 .strokeBorder(isExpired ? Palette.danger : Color.black.opacity(0.08), lineWidth: isExpired ? 2 : 1)
@@ -130,6 +156,7 @@ struct StatusBadge: View {
             switch status {
             case .expired, .archived: return (Palette.danger, .white)
             case .soon: return (Palette.warningBg, Palette.warningFg)
+            case .onHold: return (Palette.holdBadge, Color(hex: 0x3A3A3C))
             case .offer(_, let left) where left < 24 * 60 * 60: return (Palette.warningBg, Palette.warningFg)
             default: return (Color.white.opacity(0.75), Color(hex: 0x3A3A3C))
             }

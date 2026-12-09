@@ -35,8 +35,21 @@ struct VacancyEditorView: View {
                     TextField("Company", text: $draft.company, prompt: Text("Required"))
                     TextField("Role", text: $draft.role, prompt: Text("iOS Developer"))
                     TextField("Link", text: $draft.link, prompt: Text("Job posting link"))
+                    TextField("Video call", text: $draft.meetingLink, prompt: Text("Zoom, Google Meet or Teams link"))
                     TextField("Salary", text: $draft.salary, prompt: Text("Salary range"))
                     TextField("Contact", text: $draft.contact, prompt: Text("Recruiter, Telegram"))
+                }
+
+                if let holdUntil = draft.holdUntil {
+                    Section {
+                        LabeledContent("On hold until") {
+                            Text(holdUntil.formatted(date: .abbreviated, time: .shortened))
+                        }
+                        Text("The card goes to the archive when the hold ends, unless you move it to another column.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Button("Remove hold") { draft.holdUntil = nil }
+                    }
                 }
 
                 Section {
@@ -115,7 +128,7 @@ struct VacancyEditorView: View {
             }
             .padding([.bottom, .horizontal], 20)
         }
-        .frame(width: 540, height: 760)
+        .frame(width: 540, height: 800)
         .confirmationDialog("Delete this vacancy?", isPresented: $confirmDelete) {
             Button("Delete", role: .destructive) {
                 store.delete(draft.id)

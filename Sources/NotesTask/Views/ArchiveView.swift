@@ -10,6 +10,7 @@ private struct ArchiveRow: Identifiable {
     let expiredAt: Date
     let archivedOn: Date
     let color: CardColor
+    let reason: String
 
     var stageIndex: Int { stage.index }
 }
@@ -27,12 +28,13 @@ struct ArchiveView: View {
         let rows = store.archived(query: query)
             .map { v in
                 ArchiveRow(id: v.id, company: v.company, role: v.role, stage: v.stage,
-                           expiredAt: v.expiresAt, archivedOn: ExpiryRules.archiveDate(for: v), color: v.color)
+                           expiredAt: v.expiresAt, archivedOn: ExpiryRules.archiveDate(for: v), color: v.color,
+                           reason: ExpiryRules.archiveReason(for: v).rawValue)
             }
             .sorted(using: sortOrder)
 
         VStack(alignment: .leading, spacing: 0) {
-            Text("Cards land here if they weren't moved forward within 2 hours after their expiry time, and offers after 4 days. You can restore a card to the board with a new time.")
+            Text("Cards land here if they weren't moved forward within 2 hours after their expiry time, offers after 4 days, cards whose hold ended, and cards you archived by hand. You can restore a card to the board with a new time.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 20)
@@ -59,7 +61,9 @@ struct ArchiveView: View {
                             .foregroundStyle(row.stage.textColor)
                     }
                     .width(110)
-                    TableColumn("Expired", value: \.expiredAt) { row in
+                    TableColumn("Reason", value: \.reason)
+                        .width(120)
+                    TableColumn("Expiry time", value: \.expiredAt) { row in
                         Text(row.expiredAt.formatted(date: .abbreviated, time: .shortened))
                     }
                     TableColumn("Archived on", value: \.archivedOn) { row in
