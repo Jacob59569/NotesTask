@@ -289,7 +289,6 @@ private struct TimelineCell: View {
 }
 
 /// A dropped card keeps its row: only its column changes, and the move dialog asks for a new time.
-@MainActor
 private func handleDrop(_ ids: [String], to stage: Stage, store: AppStore) -> Bool {
     guard let raw = ids.first, let id = UUID(uuidString: raw), let card = store.vacancy(id) else { return false }
     guard card.stage != stage else { return false }

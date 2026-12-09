@@ -26,9 +26,9 @@ struct MoveRequest: Identifiable {
     var window: WindowID = .board
 }
 
-/// App state. One instance, shared by every window.
+/// App state. One instance, shared by every window. Used from the main thread only
+/// (views, menu commands and main-queue notifications); background work gets copies.
 @Observable
-@MainActor
 final class AppStore {
     private(set) var data: LibraryData
     /// "Now" as the UI sees it. Advances every minute and at each status change.
@@ -230,7 +230,7 @@ final class AppStore {
     /// change, whichever comes first. No polling beyond that.
     private func startClock() {
         clockTask?.cancel()
-        clockTask = Task { [weak self] in
+        clockTask = Task { @MainActor [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }
                 let current = Date()
@@ -253,10 +253,10 @@ final class AppStore {
     private func observeSystem() {
         let ws = NSWorkspace.shared.notificationCenter
         observers.append(ws.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
-            Task { @MainActor in self?.refreshNow() }
+            self?.refreshNow()
         })
         observers.append(NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.flush() }
+            self?.flush()
         })
     }
 }
