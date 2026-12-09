@@ -21,6 +21,8 @@ struct ArchiveView: View {
     @State private var sortOrder = [KeyPathComparator(\ArchiveRow.archivedOn, order: .reverse)]
     @State private var confirmDelete: Set<UUID> = []
 
+    init() {}
+
     var body: some View {
         let rows = store.archived(query: query)
             .map { v in

@@ -8,6 +8,10 @@ struct VacancyCardView: View {
     @Environment(\.openURL) private var openURL
     @State private var confirmDelete = false
 
+    init(vacancy: Vacancy) {
+        self.vacancy = vacancy
+    }
+
     var body: some View {
         let status = ExpiryRules.status(of: vacancy, now: store.now)
         let isExpired: Bool = { if case .expired = status { return true }; return false }()

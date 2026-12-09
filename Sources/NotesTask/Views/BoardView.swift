@@ -9,6 +9,8 @@ struct BoardView: View {
     @Environment(\.openWindow) private var openWindow
     @State private var query = ""
 
+    init() {}
+
     var body: some View {
         let days = store.boardDays(query: query)
 
@@ -127,6 +129,8 @@ extension Notification.Name {
 private struct ColumnHeaderRow: View {
     @Environment(AppStore.self) private var store
 
+    init() {}
+
     var body: some View {
         let counts = store.columnCounts
         HStack(spacing: 12) {
@@ -146,6 +150,11 @@ private struct ColumnHeader: View {
     let count: Int
     @Environment(AppStore.self) private var store
     @State private var isTargeted = false
+
+    init(stage: Stage, count: Int) {
+        self.stage = stage
+        self.count = count
+    }
 
     var body: some View {
         HStack(spacing: 8) {
@@ -244,6 +253,12 @@ private struct TimelineCell: View {
     let striped: Bool
     @Environment(AppStore.self) private var store
     @State private var isTargeted = false
+
+    init(stage: Stage, cards: [Vacancy], striped: Bool) {
+        self.stage = stage
+        self.cards = cards
+        self.striped = striped
+    }
 
     var body: some View {
         HStack(alignment: .top, spacing: 6) {

@@ -12,6 +12,8 @@ struct ResumeLibraryView: View {
     @State private var newTitle = ""
     @State private var deleting: Resume?
 
+    init() {}
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
