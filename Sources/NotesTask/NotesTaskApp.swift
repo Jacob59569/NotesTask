@@ -39,6 +39,10 @@ private struct AppCommands: Commands {
     let store: AppStore
     @Environment(\.openWindow) private var openWindow
 
+    init(store: AppStore) {
+        self.store = store
+    }
+
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
             Button("New Vacancy") { store.newVacancy() }
