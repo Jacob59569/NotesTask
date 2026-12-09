@@ -13,6 +13,8 @@ public enum ExpiryRules {
     public static let offerLifetime: TimeInterval = 4 * 24 * 60 * 60
     /// Less than this left before expiry: the badge turns yellow.
     public static let soonThreshold: TimeInterval = 60 * 60
+    /// Hold lengths offered in the card's menu, in days.
+    public static let holdOptions = [3, 5, 7]
 
     /// What the card's badge should say.
     public enum Status: Equatable, Sendable {
@@ -24,23 +26,55 @@ public enum ExpiryRules {
         case expired(untilArchive: TimeInterval)
         /// The card is in Offer, on day `day` (1...4).
         case offer(day: Int, untilArchive: TimeInterval)
+        /// The card is on hold; it goes to the archive when the hold ends.
+        case onHold(untilArchive: TimeInterval)
         /// The deadline has passed.
         case archived
     }
 
-    /// The moment the card goes to the archive.
+    /// Why a card is in the archive.
+    public enum ArchiveReason: String, Sendable {
+        case expired = "Expired"
+        case offerEnded = "Offer ended"
+        case holdEnded = "Hold ended"
+        case manual = "Archived by hand"
+    }
+
+    /// The moment the card goes (or went) to the archive.
     public static func archiveDate(for vacancy: Vacancy) -> Date {
-        vacancy.stage == .offer ? vacancy.expiresAt : vacancy.expiresAt.addingTimeInterval(gracePeriod)
+        if let manual = vacancy.archivedManuallyAt { return manual }
+        if let hold = vacancy.holdUntil { return hold }
+        return vacancy.stage == .offer ? vacancy.expiresAt : vacancy.expiresAt.addingTimeInterval(gracePeriod)
     }
 
     public static func isArchived(_ vacancy: Vacancy, now: Date) -> Bool {
         now >= archiveDate(for: vacancy)
     }
 
+    public static func archiveReason(for vacancy: Vacancy) -> ArchiveReason {
+        if vacancy.archivedManuallyAt != nil { return .manual }
+        if vacancy.holdUntil != nil { return .holdEnded }
+        return vacancy.stage == .offer ? .offerEnded : .expired
+    }
+
+    /// The time that places the card on the timeline: the end of the hold for a card
+    /// on hold, otherwise its expiry time.
+    public static func timelineDate(for vacancy: Vacancy) -> Date {
+        vacancy.holdUntil ?? vacancy.expiresAt
+    }
+
+    public static func isOnHold(_ vacancy: Vacancy, now: Date) -> Bool {
+        vacancy.holdUntil != nil && !isArchived(vacancy, now: now)
+    }
+
     public static func status(of vacancy: Vacancy, now: Date) -> Status {
         let archive = archiveDate(for: vacancy)
         if now >= archive { return .archived }
         let untilArchive = archive.timeIntervalSince(now)
+
+        if vacancy.holdUntil != nil {
+            return .onHold(untilArchive: untilArchive)
+        }
 
         if vacancy.stage == .offer {
             let elapsed = max(0, offerLifetime - untilArchive)
@@ -62,7 +96,7 @@ public enum ExpiryRules {
             let archive = archiveDate(for: v)
             guard archive > now else { continue }
             candidates.append(archive)
-            if v.stage != .offer {
+            if v.stage != .offer && v.holdUntil == nil {
                 candidates.append(v.expiresAt)
                 candidates.append(v.expiresAt.addingTimeInterval(-soonThreshold))
             }
@@ -71,11 +105,13 @@ public enum ExpiryRules {
     }
 
     /// Moves a card to another column. Moving to a regular column needs a new expiry
-    /// time; moving to Offer sets it to now + 4 days.
+    /// time; moving to Offer sets it to now + 4 days. A hold or a manual archive is cleared.
     public static func move(_ vacancy: Vacancy, to stage: Stage, newExpiry: Date?, now: Date) -> Vacancy {
         var v = vacancy
         v.stage = stage
         v.stageEnteredAt = now
+        v.holdUntil = nil
+        v.archivedManuallyAt = nil
         if stage == .offer {
             v.expiresAt = now.addingTimeInterval(offerLifetime)
         } else if let newExpiry {
@@ -88,6 +124,27 @@ public enum ExpiryRules {
     /// A card restored into Offer gets a fresh 4 days.
     public static func restore(_ vacancy: Vacancy, newExpiry: Date?, now: Date) -> Vacancy {
         move(vacancy, to: vacancy.stage, newExpiry: newExpiry, now: now)
+    }
+
+    /// Puts the card on hold for `days` days from now.
+    public static func hold(_ vacancy: Vacancy, days: Int, now: Date) -> Vacancy {
+        var v = vacancy
+        v.holdUntil = now.addingTimeInterval(TimeInterval(days) * 24 * 60 * 60)
+        return v
+    }
+
+    /// Ends the hold early: the card goes back to its normal expiry rules.
+    public static func removeHold(_ vacancy: Vacancy) -> Vacancy {
+        var v = vacancy
+        v.holdUntil = nil
+        return v
+    }
+
+    /// Sends the card to the archive right away.
+    public static func archiveNow(_ vacancy: Vacancy, now: Date) -> Vacancy {
+        var v = vacancy
+        v.archivedManuallyAt = now
+        return v
     }
 }
 
@@ -124,6 +181,8 @@ public enum DurationText {
             return "Expired · archived in \(short(untilArchive))"
         case .offer(let day, let untilArchive):
             return "Day \(day) in Offer · archived in \(short(untilArchive))"
+        case .onHold(let untilArchive):
+            return "On hold · archived in \(short(untilArchive))"
         case .archived:
             return "Archived"
         }

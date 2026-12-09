@@ -136,4 +136,50 @@ final class ExpiryRulesTests: XCTestCase {
         XCTAssertEqual(data.vacancies.first?.stage, .techInterview)
         XCTAssertEqual(data.vacancies.first?.color, .white)
     }
+
+    // MARK: Hold
+
+    func testHoldTurnsCardGrayAndArchivesWhenItEnds() {
+        let held = ExpiryRules.hold(card(.techInterview, expiresIn: -hour), days: 3, now: now)
+        XCTAssertEqual(ExpiryRules.status(of: held, now: now), .onHold(untilArchive: 3 * day))
+        XCTAssertFalse(ExpiryRules.isArchived(held, now: now.addingTimeInterval(3 * day - 1)))
+        XCTAssertTrue(ExpiryRules.isArchived(held, now: now.addingTimeInterval(3 * day)))
+        XCTAssertEqual(ExpiryRules.archiveReason(for: held), .holdEnded)
+    }
+
+    func testMovingClearsHold() {
+        let held = ExpiryRules.hold(card(.screening, expiresIn: hour), days: 5, now: now)
+        let moved = ExpiryRules.move(held, to: .techInterview, newExpiry: now.addingTimeInterval(day), now: now)
+        XCTAssertNil(moved.holdUntil)
+        XCTAssertEqual(ExpiryRules.status(of: moved, now: now), .active(remaining: day))
+    }
+
+    func testRemoveHold() {
+        let held = ExpiryRules.hold(card(.screening, expiresIn: 3 * hour), days: 7, now: now)
+        XCTAssertEqual(ExpiryRules.status(of: ExpiryRules.removeHold(held), now: now), .active(remaining: 3 * hour))
+    }
+
+    func testHeldCardSitsOnTimelineAtHoldEnd() {
+        let held = ExpiryRules.hold(card(.screening, expiresIn: hour, company: "Held"), days: 3, now: now)
+        let other = card(.offer, expiresIn: day, company: "Other")
+        let rows = BoardLayout.days(from: [held, other], now: now, calendar: utc).flatMap(\.rows)
+        XCTAssertEqual(rows.map { $0.columns.flatMap { $0 }.first?.company }, ["Other", "Held"])
+    }
+
+    // MARK: Manual archive
+
+    func testArchiveNowAndRestore() {
+        let archived = ExpiryRules.archiveNow(card(.liveCoding, expiresIn: day), now: now)
+        XCTAssertTrue(ExpiryRules.isArchived(archived, now: now))
+        XCTAssertEqual(ExpiryRules.archiveReason(for: archived), .manual)
+        let restored = ExpiryRules.restore(archived, newExpiry: now.addingTimeInterval(day), now: now)
+        XCTAssertFalse(ExpiryRules.isArchived(restored, now: now))
+        XCTAssertNil(restored.archivedManuallyAt)
+    }
+
+    func testMeetingURLAddsScheme() {
+        var v = card(.screening, expiresIn: hour)
+        v.meetingLink = "meet.google.com/abc-defg-hij"
+        XCTAssertEqual(v.meetingURL?.absoluteString, "https://meet.google.com/abc-defg-hij")
+    }
 }

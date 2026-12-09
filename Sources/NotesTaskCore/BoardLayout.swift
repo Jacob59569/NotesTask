@@ -21,12 +21,15 @@ public enum BoardLayout {
     public static func days(from vacancies: [Vacancy], now: Date, query: String = "", calendar: Calendar = .current) -> [BoardDay] {
         let active = vacancies
             .filter { !ExpiryRules.isArchived($0, now: now) && $0.matches(query) }
-            .sorted { ($0.expiresAt, $0.createdAt) < ($1.expiresAt, $1.createdAt) }
+            .sorted {
+                (ExpiryRules.timelineDate(for: $0), $0.createdAt) < (ExpiryRules.timelineDate(for: $1), $1.createdAt)
+            }
 
         var days: [BoardDay] = []
         for v in active {
-            let minute = calendar.dateInterval(of: .minute, for: v.expiresAt)?.start ?? v.expiresAt
-            let day = calendar.startOfDay(for: v.expiresAt)
+            let time = ExpiryRules.timelineDate(for: v)
+            let minute = calendar.dateInterval(of: .minute, for: time)?.start ?? time
+            let day = calendar.startOfDay(for: time)
 
             if days.last?.day != day {
                 days.append(BoardDay(day: day, rows: []))

@@ -50,6 +50,8 @@ public struct Vacancy: Identifiable, Hashable, Sendable {
     public var company: String
     public var role: String
     public var link: String
+    /// Zoom / Google Meet / Teams link for the next call.
+    public var meetingLink: String
     public var salary: String
     public var contact: String
     public var jobDescription: String
@@ -60,12 +62,18 @@ public struct Vacancy: Identifiable, Hashable, Sendable {
     public var stageEnteredAt: Date
     public var resumeID: UUID?
     public var createdAt: Date
+    /// "On hold" until this moment: the card turns gray and goes to the archive when
+    /// the hold ends. Moving the card to another column clears it.
+    public var holdUntil: Date?
+    /// Set when the user archives the card by hand.
+    public var archivedManuallyAt: Date?
 
     public init(
         id: UUID = UUID(),
         company: String = "",
         role: String = "",
         link: String = "",
+        meetingLink: String = "",
         salary: String = "",
         contact: String = "",
         jobDescription: String = "",
@@ -75,12 +83,15 @@ public struct Vacancy: Identifiable, Hashable, Sendable {
         expiresAt: Date,
         stageEnteredAt: Date = Date(),
         resumeID: UUID? = nil,
-        createdAt: Date = Date()
+        createdAt: Date = Date(),
+        holdUntil: Date? = nil,
+        archivedManuallyAt: Date? = nil
     ) {
         self.id = id
         self.company = company
         self.role = role
         self.link = link
+        self.meetingLink = meetingLink
         self.salary = salary
         self.contact = contact
         self.jobDescription = jobDescription
@@ -91,11 +102,18 @@ public struct Vacancy: Identifiable, Hashable, Sendable {
         self.stageEnteredAt = stageEnteredAt
         self.resumeID = resumeID
         self.createdAt = createdAt
+        self.holdUntil = holdUntil
+        self.archivedManuallyAt = archivedManuallyAt
     }
 
     /// The link as a URL, adding https:// when the user pasted it without a scheme.
-    public var url: URL? {
-        let trimmed = link.trimmingCharacters(in: .whitespacesAndNewlines)
+    public var url: URL? { Self.webURL(link) }
+
+    /// The video call link as a URL.
+    public var meetingURL: URL? { Self.webURL(meetingLink) }
+
+    static func webURL(_ text: String) -> URL? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
         return URL(string: trimmed.contains("://") ? trimmed : "https://" + trimmed)
     }
@@ -145,8 +163,8 @@ public struct LibraryData: Codable, Sendable, Equatable {
 // Tolerant decoding: a file written by an older version (missing fields) still loads.
 extension Vacancy: Codable {
     enum CodingKeys: String, CodingKey {
-        case id, company, role, link, salary, contact, jobDescription, context, color
-        case stage, expiresAt, stageEnteredAt, resumeID, createdAt
+        case id, company, role, link, meetingLink, salary, contact, jobDescription, context, color
+        case stage, expiresAt, stageEnteredAt, resumeID, createdAt, holdUntil, archivedManuallyAt
     }
 
     public init(from decoder: Decoder) throws {
@@ -157,6 +175,7 @@ extension Vacancy: Codable {
             company: try c.decodeIfPresent(String.self, forKey: .company) ?? "",
             role: try c.decodeIfPresent(String.self, forKey: .role) ?? "",
             link: try c.decodeIfPresent(String.self, forKey: .link) ?? "",
+            meetingLink: try c.decodeIfPresent(String.self, forKey: .meetingLink) ?? "",
             salary: try c.decodeIfPresent(String.self, forKey: .salary) ?? "",
             contact: try c.decodeIfPresent(String.self, forKey: .contact) ?? "",
             jobDescription: try c.decodeIfPresent(String.self, forKey: .jobDescription) ?? "",
@@ -166,7 +185,9 @@ extension Vacancy: Codable {
             expiresAt: try c.decodeIfPresent(Date.self, forKey: .expiresAt) ?? created,
             stageEnteredAt: try c.decodeIfPresent(Date.self, forKey: .stageEnteredAt) ?? created,
             resumeID: try c.decodeIfPresent(UUID.self, forKey: .resumeID),
-            createdAt: created
+            createdAt: created,
+            holdUntil: try c.decodeIfPresent(Date.self, forKey: .holdUntil),
+            archivedManuallyAt: try c.decodeIfPresent(Date.self, forKey: .archivedManuallyAt)
         )
     }
 }
