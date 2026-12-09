@@ -10,7 +10,6 @@ struct BoardView: View {
     @State private var query = ""
 
     var body: some View {
-        @Bindable var store = store
         let days = store.boardDays(query: query)
 
         VStack(spacing: 0) {
@@ -31,10 +30,10 @@ struct BoardView: View {
         .navigationTitle("NotesTask")
         .searchable(text: $query, placement: .toolbar, prompt: "Search")
         .toolbar { toolbar }
-        .sheet(item: $store.editRequest) { request in
+        .sheet(item: store.editBinding(for: .board)) { request in
             VacancyEditorView(draft: request.vacancy, isNew: request.isNew)
         }
-        .sheet(item: $store.moveRequest) { request in
+        .sheet(item: store.moveBinding(for: .board)) { request in
             MoveDialogView(request: request)
         }
         .alert("Data restored", isPresented: Binding(

@@ -1,6 +1,7 @@
 import Foundation
 import AppKit
 import Observation
+import SwiftUI
 import NotesTaskCore
 
 /// Opens the card editor.
@@ -8,6 +9,12 @@ struct EditRequest: Identifiable {
     let id = UUID()
     var vacancy: Vacancy
     var isNew: Bool
+    /// Which window shows the sheet.
+    var window: WindowID = .board
+}
+
+enum WindowID: String {
+    case board, archive, resumes
 }
 
 /// Opens the move dialog (moving to another column, or restoring from the archive).
@@ -16,6 +23,7 @@ struct MoveRequest: Identifiable {
     var vacancyID: UUID
     var target: Stage
     var isRestore: Bool
+    var window: WindowID = .board
 }
 
 /// App state. One instance, shared by every window.
@@ -87,9 +95,9 @@ final class AppStore {
         editRequest = EditRequest(vacancy: v, isNew: true)
     }
 
-    func edit(_ id: UUID) {
+    func edit(_ id: UUID, in window: WindowID = .board) {
         guard let v = vacancy(id) else { return }
-        editRequest = EditRequest(vacancy: v, isNew: false)
+        editRequest = EditRequest(vacancy: v, isNew: false, window: window)
     }
 
     func save(_ vacancy: Vacancy) {
@@ -120,13 +128,24 @@ final class AppStore {
 
     func requestRestore(_ id: UUID) {
         guard let v = vacancy(id) else { return }
-        moveRequest = MoveRequest(vacancyID: id, target: v.stage, isRestore: true)
+        moveRequest = MoveRequest(vacancyID: id, target: v.stage, isRestore: true, window: .archive)
     }
 
     func move(_ id: UUID, to stage: Stage, newExpiry: Date?) {
         guard let i = data.vacancies.firstIndex(where: { $0.id == id }) else { return }
         data.vacancies[i] = ExpiryRules.move(data.vacancies[i], to: stage, newExpiry: newExpiry, now: Date())
         didChange()
+    }
+
+    /// A sheet binding that only shows the request in the given window.
+    func editBinding(for window: WindowID) -> Binding<EditRequest?> {
+        Binding(get: { self.editRequest?.window == window ? self.editRequest : nil },
+                set: { if $0 == nil { self.editRequest = nil } })
+    }
+
+    func moveBinding(for window: WindowID) -> Binding<MoveRequest?> {
+        Binding(get: { self.moveRequest?.window == window ? self.moveRequest : nil },
+                set: { if $0 == nil { self.moveRequest = nil } })
     }
 
     // MARK: - Resumes
