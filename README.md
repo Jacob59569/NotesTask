@@ -2,7 +2,25 @@
 
 A macOS kanban board for job applications. Vacancy cards move through **Screening → Tech interview → Live coding → Offer**, and every card has an **expiry time**. If you don't move a card forward in time, it goes to the archive on its own.
 
-> **Status:** the design is being finalized and there is no app code yet. The screenshots below come from the design mockup, not from a running app.
+> **Status:** first working version (0.1). The screenshots below come from the design mockup.
+
+## Build and run
+
+Needs macOS 14 Sonoma or later and the Command Line Tools (`xcode-select --install`) or Xcode.
+
+```bash
+git clone https://github.com/Jacob59569/NotesTask.git
+cd NotesTask
+./scripts/build_app.sh          # builds build/NotesTask.app
+open build/NotesTask.app        # run it
+cp -R build/NotesTask.app /Applications/   # optional: install
+```
+
+To update later: `git pull && ./scripts/build_app.sh`. Your data lives in `~/Library/Application Support/NotesTask/` and is not touched by rebuilding.
+
+Unit tests for the expiry rules need full Xcode: `swift test`. You can also open `Package.swift` in Xcode and press Run.
+
+**Shortcuts:** ⌘N new vacancy, ⌘T go to today, ⇧⌘A archive, ⇧⌘R resumes. Double-click a card to edit it, right-click for more.
 
 ![Main window: board ordered by expiry time](docs/screenshots/board.png)
 
@@ -31,7 +49,7 @@ A macOS kanban board for job applications. Vacancy cards move through **Screenin
 
 ![Archive](docs/screenshots/archive.png)
 
-## Architecture (plan)
+## Architecture
 
 | | |
 |---|---|
