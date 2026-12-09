@@ -32,6 +32,7 @@ fi
 echo "→ Packaging ${APP}…"
 rm -rf "${APP}"
 mkdir -p "${APP}/Contents/MacOS" "${APP}/Contents/Resources"
+cp Resources/AppIcon.icns "${APP}/Contents/Resources/AppIcon.icns"
 cp "${BIN}" "${APP}/Contents/MacOS/NotesTask"
 rm -f "${BIN}"
 
@@ -44,6 +45,7 @@ cat > "${APP}/Contents/Info.plist" <<PLIST
     <key>CFBundleDisplayName</key><string>NotesTask</string>
     <key>CFBundleIdentifier</key><string>app.notestask.NotesTask</string>
     <key>CFBundleExecutable</key><string>NotesTask</string>
+    <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>${VERSION}</string>
     <key>CFBundleVersion</key><string>${VERSION}</string>

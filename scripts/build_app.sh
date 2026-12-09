@@ -13,6 +13,7 @@ BIN="$(swift build -c "${CONFIG}" --show-bin-path 2>/dev/null)/NotesTask"
 echo "→ Packaging ${APP}…"
 rm -rf "${APP}"
 mkdir -p "${APP}/Contents/MacOS" "${APP}/Contents/Resources"
+cp Resources/AppIcon.icns "${APP}/Contents/Resources/AppIcon.icns"
 cp "${BIN}" "${APP}/Contents/MacOS/NotesTask"
 
 cat > "${APP}/Contents/Info.plist" <<PLIST
@@ -24,6 +25,7 @@ cat > "${APP}/Contents/Info.plist" <<PLIST
     <key>CFBundleDisplayName</key><string>NotesTask</string>
     <key>CFBundleIdentifier</key><string>app.notestask.NotesTask</string>
     <key>CFBundleExecutable</key><string>NotesTask</string>
+    <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>0.1.0</string>
     <key>CFBundleVersion</key><string>1</string>
