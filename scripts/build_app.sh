@@ -6,16 +6,16 @@ cd "$(dirname "$0")/.."
 CONFIG="${1:-release}"
 APP="build/NotesTask.app"
 
-echo "→ Building ($CONFIG)…"
-swift build -c "$CONFIG"
-BIN="$(swift build -c "$CONFIG" --show-bin-path)/NotesTask"
+echo "→ Building (${CONFIG})…"
+swift build -c "${CONFIG}"
+BIN="$(swift build -c "${CONFIG}" --show-bin-path 2>/dev/null)/NotesTask"
 
-echo "→ Packaging $APP…"
-rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN" "$APP/Contents/MacOS/NotesTask"
+echo "→ Packaging ${APP}…"
+rm -rf "${APP}"
+mkdir -p "${APP}/Contents/MacOS" "${APP}/Contents/Resources"
+cp "${BIN}" "${APP}/Contents/MacOS/NotesTask"
 
-cat > "$APP/Contents/Info.plist" <<PLIST
+cat > "${APP}/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -37,7 +37,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 PLIST
 
 # Ad-hoc signature so macOS runs the locally built app.
-codesign --force --sign - "$APP" >/dev/null
-echo "✓ Done: $APP"
-echo "  Run:     open $APP"
-echo "  Install: cp -R $APP /Applications/"
+codesign --force --sign - "${APP}" >/dev/null
+echo "✓ Done: ${APP}"
+echo "  Run:     open ${APP}"
+echo "  Install: cp -R ${APP} /Applications/"
