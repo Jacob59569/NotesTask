@@ -1,55 +1,55 @@
 # NotesTask
 
-Канбан для откликов на вакансии под macOS. Карточки вакансий идут по этапам **Скрининг → Техсобес → Лайв код → Оффер**, и у каждой есть **время сгорания**. Не успела перевести карточку дальше, и она сама уходит в архив.
+A macOS kanban board for job applications. Vacancy cards move through **Screening → Tech interview → Live coding → Offer**, and every card has an **expiry time**. If you don't move a card forward in time, it goes to the archive on its own.
 
-> **Статус:** дизайн согласовывается, кода пока нет. Скриншоты ниже взяты из макета, а не из работающего приложения.
+> **Status:** the design is being finalized and there is no app code yet. The screenshots below come from the design mockup, not from a running app.
 
-![Главное окно: доска по времени сгорания](docs/screenshots/board.png)
+![Main window: board ordered by expiry time](docs/screenshots/board.png)
 
-## Как это работает
+## How it works
 
-- **Общая лента по времени.** Карточки отсортированы по времени сгорания сквозь все колонки. Карточка на 9:00 во второй колонке стоит выше карточки на 10:00 в первой. Вручную порядок не меняется.
-- **Одинаковое время, одна строка.** Карточки с одним временем стоят рядом.
-- **Сгорание и архив.** Если через 2 часа после времени сгорания карточка всё ещё в той же колонке, она уходит в архив. Плашка на карточке показывает, сколько осталось: обычная, жёлтая, когда остаётся меньше часа, и красная после сгорания.
-- **Оффер живёт 4 суток**, потом тоже уходит в архив.
-- **Перенос между колонками** работает перетаскиванием, в любую сторону. В обычную колонку карточка переносится только с новым временем сгорания, в Оффер без него.
-- **Архив.** Из архива карточку можно вернуть на доску с новым временем.
-- **Библиотека резюме.** Можно добавить сразу несколько файлов (PDF, DOCX, Pages), а в карточке резюме выбирается из выпадающего списка.
-- **Карточка** хранит компанию, должность, ссылку, зарплату, контакт, описание вакансии, контекст и цвет.
+- **One timeline across all columns.** Cards are sorted by expiry time across every column, so a 9:00 card in the second column sits above a 10:00 card in the first. You can't reorder cards by hand.
+- **Same time, same row.** Cards with the same expiry time sit side by side.
+- **Expiry and archive.** If a card is still in the same column 2 hours after its expiry time, it goes to the archive. A badge on the card shows the time left: neutral, yellow when less than an hour is left, and red once it has expired.
+- **Offers last 4 days**, then they go to the archive too.
+- **Moving between columns** works by drag and drop, in any direction. Moving to a regular column asks for a new expiry time. Moving to Offer doesn't.
+- **Archive.** You can restore any card from the archive to the board with a new time.
+- **Resume library.** Add several files at once (PDF, DOCX, Pages), then pick a resume for each card from a dropdown.
+- **A card holds** the company, role, link, salary, contact, job description, context and a color.
 
-## Экраны
+## Screens
 
-| Карточка вакансии | Библиотека резюме |
+| Vacancy card | Resume library |
 |---|---|
-| ![Окно карточки](docs/screenshots/card-editor.png) | ![Библиотека резюме](docs/screenshots/resume-library.png) |
+| ![Vacancy card](docs/screenshots/card-editor.png) | ![Resume library](docs/screenshots/resume-library.png) |
 
-**Перенос в следующую колонку**
+**Moving to another column**
 
-![Окно переноса](docs/screenshots/move-dialog.png)
+![Move dialog](docs/screenshots/move-dialog.png)
 
-**Архив**
+**Archive**
 
-![Архив](docs/screenshots/archive.png)
+![Archive](docs/screenshots/archive.png)
 
-## Архитектура (план)
+## Architecture (plan)
 
 | | |
 |---|---|
-| Платформа | macOS 14 Sonoma и новее |
-| Стек | Swift, SwiftUI, без сторонних зависимостей |
-| Сборка | Swift Package: открыть в Xcode или собрать `scripts/build_app.sh` в `NotesTask.app` |
-| Данные | JSON в `~/Library/Application Support/NotesTask/data.json`: запись в фоне с задержкой 0,5 с, атомарно, плюс ежедневная копия (последние 7) |
-| Резюме | файлы в `resumes/`, имя файла равно хэшу содержимого, поэтому дубликаты не создаются |
-| Архив | не хранится отдельно, а вычисляется: срок прошёл, значит карточка в архиве. Срок: время сгорания + 2 ч, для Оффера вход в этап + 4 суток |
-| Обновление | `@Observable`-модель; плашки «Сгорит через…» обновляются раз в минуту, плюс один таймер на ближайший срок |
-| Тесты | правила сгорания: чистые функции, «текущее время» передаётся параметром |
+| Platform | macOS 14 Sonoma or later |
+| Stack | Swift and SwiftUI, no third-party dependencies |
+| Build | Swift Package: open it in Xcode, or run `scripts/build_app.sh` to get `NotesTask.app` |
+| Data | JSON at `~/Library/Application Support/NotesTask/data.json`. Writes are atomic, run in the background with a 0.5 s debounce, and a daily backup keeps the last 7 copies |
+| Resumes | Files live in `resumes/` and are named by a hash of their content, so duplicates are never stored |
+| Archive | Computed, not stored: once a card's deadline has passed, it counts as archived. The deadline is the expiry time + 2 h, or for Offer the time the card entered the stage + 4 days |
+| Updates | An `@Observable` model. Only the "Expires in…" badges refresh each minute, and one timer fires at the nearest deadline |
+| Tests | The expiry rules are pure functions that take the current time as a parameter |
 
 ```
 Sources/NotesTask/
   Models/    Vacancy, Resume, Stage
-  Store/     загрузка и сохранение, файлы резюме
-  Rules/     время сгорания и архив
-  Views/     доска, карточка, перенос, архив, резюме
-Tests/       тесты правил сгорания
+  Store/     loading and saving, resume files
+  Rules/     expiry and archive rules
+  Views/     board, card, move dialog, archive, resumes
+Tests/       expiry rule tests
 scripts/     build_app.sh
 ```
